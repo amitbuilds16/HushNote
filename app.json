@@ -4,6 +4,7 @@
     "slug": "hushnote",
     "version": "0.1.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "hushnote",
     "platforms": [
@@ -11,12 +12,26 @@
       "android",
       "web"
     ],
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-blank.png",
+          "imageWidth": 100,
+          "backgroundColor": "#F7F3EC"
+        }
+      ]
+    ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.hushnote.app"
     },
     "android": {
-      "package": "com.hushnote.app"
+      "package": "com.hushnote.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#0E0B14"
+      }
     },
     "web": {
       "bundler": "metro"

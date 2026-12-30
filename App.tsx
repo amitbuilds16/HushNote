@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { AmbientBackdrop } from './src/components/AmbientBackdrop';
+import { LaunchSplash } from './src/components/LaunchSplash';
 import { ScalePressable } from './src/components/Motion';
 import {
   FocusNavIcon,
@@ -49,6 +50,8 @@ export default function App() {
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [notes, setNotes] = useState<NoteItem[]>([]);
   const [sessions, setSessions] = useState(0);
+  const [dataReady, setDataReady] = useState(false);
+  const [splashDone, setSplashDone] = useState(false);
   const [dockWidth, setDockWidth] = useState(0);
 
   const palette = PALETTES[paletteId];
@@ -109,6 +112,7 @@ export default function App() {
         setNotes(loadedNotes);
         setPaletteId(loadedPalette);
         setSessions(loadedSessions);
+        setDataReady(true);
       }
     );
   }, []);
@@ -193,7 +197,7 @@ export default function App() {
     });
   }, []);
 
-  if (!fontsLoaded) return null;
+  const ready = fontsLoaded && dataReady;
 
   const renderNavIcon = (id: TabId, color: string, active: boolean) => {
     if (id === 'tasks') return <TasksNavIcon size={18} color={color} active={active} />;
@@ -202,10 +206,12 @@ export default function App() {
   };
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: palette.bg }]}>
+    <View style={[styles.root, { backgroundColor: palette.bg }]}>
       <StatusBar barStyle={palette.isDark ? 'light-content' : 'dark-content'} />
-      <AmbientBackdrop palette={palette} />
-      <View style={styles.shell}>
+      {fontsLoaded ? (
+        <SafeAreaView style={styles.safe}>
+          <AmbientBackdrop palette={palette} />
+          <View style={styles.shell}>
         {/* Calm Floating-Feel Header */}
         <View style={styles.header}>
           <View style={styles.brand}>
@@ -335,12 +341,24 @@ export default function App() {
             })}
           </View>
         </View>
-      </View>
-    </SafeAreaView>
+        </View>
+        </SafeAreaView>
+      ) : null}
+
+      {!splashDone ? (
+        <LaunchSplash
+          fontsLoaded={fontsLoaded}
+          onFinish={() => setSplashDone(true)}
+          palette={palette}
+          ready={ready}
+        />
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   safe: {
     flex: 1,
     paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 28) + 6 : 0,
