@@ -120,6 +120,74 @@ export const ResetIcon = ({ size = 17, color = '#1F1A16' }: { size?: number; col
   </Svg>
 );
 
+export const EditIcon = ({ size = 15, color = '#6E5B4C' }: { size?: number; color?: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M4 20h4l10.2-10.2a2.1 2.1 0 00-3-3L5 17v3z"
+      stroke={color}
+      strokeWidth={1.85}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path d="M13.5 6.5l4 4" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+  </Svg>
+);
+
+export const LockIcon = ({ size = 16, color = '#1F1A16' }: { size?: number; color?: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Rect x={5} y={10.5} width={14} height={10} rx={2.5} stroke={color} strokeWidth={1.9} />
+    <Path
+      d="M8.5 10.5V7.8a3.5 3.5 0 117 0v2.7"
+      stroke={color}
+      strokeWidth={1.9}
+      strokeLinecap="round"
+    />
+    <Circle cx={12} cy={15.5} r={1.3} fill={color} />
+  </Svg>
+);
+
+export const UnlockIcon = ({ size = 16, color = '#1F1A16' }: { size?: number; color?: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Rect x={5} y={10.5} width={14} height={10} rx={2.5} stroke={color} strokeWidth={1.9} />
+    <Path
+      d="M8.5 10.5V7.8a3.5 3.5 0 016.8-1.1"
+      stroke={color}
+      strokeWidth={1.9}
+      strokeLinecap="round"
+    />
+    <Circle cx={12} cy={15.5} r={1.3} fill={color} />
+  </Svg>
+);
+
+export const BackspaceIcon = ({ size = 20, color = '#1F1A16' }: { size?: number; color?: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M9.5 6H19a2 2 0 012 2v8a2 2 0 01-2 2H9.5L4 12l5.5-6z"
+      stroke={color}
+      strokeWidth={1.85}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path d="M12.5 9.5l4 5M16.5 9.5l-4 5" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+  </Svg>
+);
+
+export const CloseIcon = ({ size = 17, color = '#1F1A16' }: { size?: number; color?: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M6 6l12 12M18 6L6 18" stroke={color} strokeWidth={2} strokeLinecap="round" />
+  </Svg>
+);
+
+export const PixelLockIcon = ({ size = 26, color = '#1F1A16' }: { size?: number; color?: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 12 12" fill="none">
+    <Rect x={4} y={1} width={4} height={1} fill={color} />
+    <Rect x={3} y={2} width={1} height={3} fill={color} />
+    <Rect x={8} y={2} width={1} height={3} fill={color} />
+    <Rect x={2} y={5} width={8} height={6} fill={color} />
+    <Rect x={5.2} y={7.1} width={1.6} height={1.8} fill="rgba(0,0,0,0.35)" />
+  </Svg>
+);
+
 // Keep aliases for backward compatibility
 export const PixelCheck = CheckIcon;
 export const PixelTrash = TrashIcon;

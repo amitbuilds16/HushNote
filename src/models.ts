@@ -1,6 +1,13 @@
-export type TagId = 'study' | 'code' | 'life';
+export type TagId = string;
 export type TabId = 'tasks' | 'notes' | 'focus';
 export type PaletteId = 'paper' | 'sage' | 'midnight';
+
+export type DomainItem = {
+  id: TagId;
+  label: string;
+  colorIdx: number;
+  builtIn?: boolean;
+};
 
 export type TaskItem = {
   id: string;
@@ -16,10 +23,14 @@ export type NoteItem = {
   body: string;
   tag: TagId;
   updatedAt: string;
+  hidden?: boolean;
 };
 
-export const TAG_META: Record<TagId, { label: string; badge: string }> = {
-  study: { label: 'Study', badge: 'STD' },
-  code: { label: 'Code', badge: 'DEV' },
-  life: { label: 'Life', badge: 'DAY' },
+export const DEFAULT_DOMAINS: DomainItem[] = [
+  { id: 'study', label: 'Study', colorIdx: 0, builtIn: true },
+];
+
+export const getDomainLabel = (domains: DomainItem[], id: TagId): string => {
+  const found = domains.find((d) => d.id === id);
+  return found ? found.label : id.charAt(0).toUpperCase() + id.slice(1);
 };

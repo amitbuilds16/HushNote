@@ -21,17 +21,23 @@ import {
 } from './src/components/PixelIcons';
 import { FONTS, usePixelFonts } from './src/fonts';
 import { hapticTick } from './src/haptics';
-import { NoteItem, PaletteId, TabId, TagId, TaskItem } from './src/models';
+import { DEFAULT_DOMAINS, DomainItem, NoteItem, PaletteId, TabId, TagId, TaskItem } from './src/models';
 import { FocusScreen } from './src/screens/FocusScreen';
 import { NotesScreen } from './src/screens/NotesScreen';
 import { TasksScreen } from './src/screens/TasksScreen';
 import {
+  loadCustomFocusMin,
+  loadDomains,
   loadFocusSessions,
   loadNotes,
+  loadNotesPin,
   loadPalette,
   loadTasks,
+  saveCustomFocusMin,
+  saveDomains,
   saveFocusSessions,
   saveNotes,
+  saveNotesPin,
   savePalette,
   saveTasks,
 } from './src/storage';
@@ -49,7 +55,10 @@ export default function App() {
   const [tab, setTab] = useState<TabId>('tasks');
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [notes, setNotes] = useState<NoteItem[]>([]);
+  const [domains, setDomains] = useState<DomainItem[]>(DEFAULT_DOMAINS);
   const [sessions, setSessions] = useState(0);
+  const [customMinutes, setCustomMinutes] = useState(45);
+  const [notesPinHash, setNotesPinHash] = useState<string | null>(null);
   const [dataReady, setDataReady] = useState(false);
   const [splashDone, setSplashDone] = useState(false);
   const [dockWidth, setDockWidth] = useState(0);
@@ -106,12 +115,31 @@ export default function App() {
   };
 
   useEffect(() => {
-    void Promise.all([loadTasks(), loadNotes(), loadPalette(), loadFocusSessions()]).then(
-      ([loadedTasks, loadedNotes, loadedPalette, loadedSessions]) => {
+    void Promise.all([
+      loadTasks(),
+      loadNotes(),
+      loadDomains(),
+      loadPalette(),
+      loadFocusSessions(),
+      loadCustomFocusMin(),
+      loadNotesPin(),
+    ]).then(
+      ([
+        loadedTasks,
+        loadedNotes,
+        loadedDomains,
+        loadedPalette,
+        loadedSessions,
+        loadedCustomMin,
+        loadedPin,
+      ]) => {
         setTasks(loadedTasks);
         setNotes(loadedNotes);
+        setDomains(loadedDomains);
         setPaletteId(loadedPalette);
         setSessions(loadedSessions);
+        setCustomMinutes(loadedCustomMin);
+        setNotesPinHash(loadedPin);
         setDataReady(true);
       }
     );
@@ -144,6 +172,57 @@ export default function App() {
       void saveTasks(next);
       return next;
     });
+  }, []);
+
+  const updateTask = useCallback((id: string, text: string, tag: TagId) => {
+    setTasks((prev) => {
+      const next = prev.map((t) => (t.id === id ? { ...t, text, tag } : t));
+      void saveTasks(next);
+      return next;
+    });
+  }, []);
+
+  const addDomain = useCallback((label: string, colorIdx: number): DomainItem => {
+    const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'custom';
+    const created: DomainItem = {
+      id: `${slug}-${Date.now().toString(36)}`,
+      label,
+      colorIdx,
+    };
+    setDomains((prev) => {
+      const next = [...prev, created];
+      void saveDomains(next);
+      return next;
+    });
+    return created;
+  }, []);
+
+  const deleteDomain = useCallback((id: TagId) => {
+    setDomains((prev) => {
+      const next = prev.filter((d) => d.id !== id || d.builtIn);
+      void saveDomains(next);
+      return next;
+    });
+    setTasks((prev) => {
+      const next = prev.map((t) => (t.tag === id ? { ...t, tag: 'study' } : t));
+      void saveTasks(next);
+      return next;
+    });
+    setNotes((prev) => {
+      const next = prev.map((n) => (n.tag === id ? { ...n, tag: 'study' } : n));
+      void saveNotes(next);
+      return next;
+    });
+  }, []);
+
+  const handleChangeCustomMinutes = useCallback((minutes: number) => {
+    setCustomMinutes(minutes);
+    void saveCustomFocusMin(minutes);
+  }, []);
+
+  const handleSetPin = useCallback((hash: string) => {
+    setNotesPinHash(hash);
+    void saveNotesPin(hash);
   }, []);
 
   const toggleTask = useCallback((id: string) => {
@@ -271,18 +350,36 @@ export default function App() {
         >
           {tab === 'tasks' ? (
             <TasksScreen
+              domains={domains}
               onAdd={addTask}
+              onAddDomain={addDomain}
               onClearDone={clearDoneTasks}
               onDelete={deleteTask}
+              onDeleteDomain={deleteDomain}
               onToggle={toggleTask}
+              onUpdate={updateTask}
               palette={palette}
               sessions={sessions}
               tasks={tasks}
             />
           ) : tab === 'notes' ? (
-            <NotesScreen notes={notes} onDelete={deleteNote} onSave={upsertNote} palette={palette} />
+            <NotesScreen
+              domains={domains}
+              notes={notes}
+              onDelete={deleteNote}
+              onSave={upsertNote}
+              onSetPin={handleSetPin}
+              palette={palette}
+              savedPinHash={notesPinHash}
+            />
           ) : (
-            <FocusScreen onSessionComplete={completeSession} palette={palette} sessions={sessions} />
+            <FocusScreen
+              customMinutes={customMinutes}
+              onChangeCustomMinutes={handleChangeCustomMinutes}
+              onSessionComplete={completeSession}
+              palette={palette}
+              sessions={sessions}
+            />
           )}
         </Animated.View>
 

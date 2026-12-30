@@ -1,5 +1,7 @@
 import { Platform, ViewStyle } from 'react-native';
-import { PaletteId, TagId } from './models';
+import { DomainItem, PaletteId } from './models';
+
+export type TagColor = { bg: string; fg: string; dot: string };
 
 export type Palette = {
   id: PaletteId;
@@ -26,7 +28,8 @@ export type Palette = {
   dangerSoft: string;
   backdrop: string;
   isDark: boolean;
-  tags: Record<TagId, { bg: string; fg: string; dot: string }>;
+  tags: Record<'study' | 'code' | 'life', TagColor>;
+  tagSwatches: TagColor[];
 };
 
 export const PALETTES: Record<PaletteId, Palette> = {
@@ -60,6 +63,14 @@ export const PALETTES: Record<PaletteId, Palette> = {
       code: { bg: '#E6EFFD', fg: '#1E40AF', dot: '#2563EB' },
       life: { bg: '#E5F4E7', fg: '#166534', dot: '#16A34A' },
     },
+    tagSwatches: [
+      { bg: '#FCEAE2', fg: '#9A3412', dot: '#EA580C' },
+      { bg: '#E6EFFD', fg: '#1E40AF', dot: '#2563EB' },
+      { bg: '#E5F4E7', fg: '#166534', dot: '#16A34A' },
+      { bg: '#F2E8FD', fg: '#6B21A8', dot: '#9333EA' },
+      { bg: '#FDF3D7', fg: '#92400E', dot: '#D97706' },
+      { bg: '#FDE8EE', fg: '#9F1239', dot: '#E11D48' },
+    ],
   },
   sage: {
     id: 'sage',
@@ -91,6 +102,14 @@ export const PALETTES: Record<PaletteId, Palette> = {
       code: { bg: '#D6E8E2', fg: '#134E4A', dot: '#0D9488' },
       life: { bg: '#EDE9CE', fg: '#5B4E12', dot: '#A16207' },
     },
+    tagSwatches: [
+      { bg: '#DCE8CC', fg: '#26421F', dot: '#4D7C0F' },
+      { bg: '#D6E8E2', fg: '#134E4A', dot: '#0D9488' },
+      { bg: '#EDE9CE', fg: '#5B4E12', dot: '#A16207' },
+      { bg: '#E4DFEE', fg: '#4C336E', dot: '#7C3AED' },
+      { bg: '#EDE0CE', fg: '#78350F', dot: '#B45309' },
+      { bg: '#EEDCE0', fg: '#7F1D1D', dot: '#BE123C' },
+    ],
   },
   midnight: {
     id: 'midnight',
@@ -122,6 +141,14 @@ export const PALETTES: Record<PaletteId, Palette> = {
       code: { bg: 'rgba(130, 177, 255, 0.14)', fg: '#A8CBFF', dot: '#60A5FA' },
       life: { bg: 'rgba(134, 219, 169, 0.14)', fg: '#9CE4B8', dot: '#4ADE80' },
     },
+    tagSwatches: [
+      { bg: 'rgba(233, 167, 123, 0.15)', fg: '#F6BE98', dot: '#E9A77B' },
+      { bg: 'rgba(130, 177, 255, 0.14)', fg: '#A8CBFF', dot: '#60A5FA' },
+      { bg: 'rgba(134, 219, 169, 0.14)', fg: '#9CE4B8', dot: '#4ADE80' },
+      { bg: 'rgba(192, 132, 252, 0.16)', fg: '#D8B4FE', dot: '#C084FC' },
+      { bg: 'rgba(251, 191, 36, 0.15)', fg: '#FDE68A', dot: '#FBBF24' },
+      { bg: 'rgba(251, 113, 133, 0.15)', fg: '#FECDD3', dot: '#FB7185' },
+    ],
   },
 };
 
@@ -170,6 +197,16 @@ export const glassChrome = (palette: Palette, strong = false): ViewStyle =>
       borderColor: palette.glassBorder,
     },
   }) as ViewStyle;
+
+export const getDomainColors = (
+  palette: Palette,
+  domains: DomainItem[],
+  id: string
+): TagColor => {
+  const found = domains.find((d) => d.id === id);
+  const idx = found ? found.colorIdx : 0;
+  return palette.tagSwatches[idx % palette.tagSwatches.length];
+};
 
 // Kept for compatibility if referenced anywhere.
 export const pixelShadow = (palette: Palette, offset = 2): ViewStyle =>

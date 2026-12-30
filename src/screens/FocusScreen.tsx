@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
@@ -18,26 +19,45 @@ import { Palette, softShadow } from '../theme';
 type Props = {
   palette: Palette;
   sessions: number;
+  customMinutes: number;
+  onChangeCustomMinutes: (minutes: number) => void;
   onSessionComplete: () => void;
 };
 
-type Mode = 'focus' | 'break';
-const DURATIONS: Record<Mode, number> = { focus: 25 * 60, break: 5 * 60 };
-const MODES: Mode[] = ['focus', 'break'];
+type Mode = 'focus' | 'break' | 'custom';
+const MODES: Mode[] = ['focus', 'break', 'custom'];
+const CUSTOM_PRESETS = [15, 30, 45, 60, 90];
 
-const RING_SIZE = 236;
+const RING_SIZE = 232;
 const STROKE_WIDTH = 10;
 const RADIUS = (RING_SIZE - STROKE_WIDTH) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-export const FocusScreen = ({ palette, sessions, onSessionComplete }: Props) => {
+export const FocusScreen = ({
+  palette,
+  sessions,
+  customMinutes,
+  onChangeCustomMinutes,
+  onSessionComplete,
+}: Props) => {
   const [mode, setMode] = useState<Mode>('focus');
-  const [secondsLeft, setSecondsLeft] = useState(DURATIONS.focus);
+  const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [running, setRunning] = useState(false);
   const [segWidth, setSegWidth] = useState(0);
+  const [customDraft, setCustomDraft] = useState(String(customMinutes));
 
   const indicatorX = useRef(new Animated.Value(0)).current;
   const pulse = useRef(new Animated.Value(1)).current;
+
+  const getDuration = (m: Mode, customMin = customMinutes) => {
+    if (m === 'focus') return 25 * 60;
+    if (m === 'break') return 5 * 60;
+    return Math.max(1, Math.min(180, customMin)) * 60;
+  };
+
+  useEffect(() => {
+    setCustomDraft(String(customMinutes));
+  }, [customMinutes]);
 
   const SEG_PAD = 4;
   const itemWidth = segWidth > 0 ? (segWidth - SEG_PAD * 2) / MODES.length : 0;
@@ -84,7 +104,7 @@ export const FocusScreen = ({ palette, sessions, onSessionComplete }: Props) => 
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           setRunning(false);
-          if (mode === 'focus') {
+          if (mode !== 'break') {
             hapticSuccess();
             onSessionComplete();
           }
@@ -101,13 +121,32 @@ export const FocusScreen = ({ palette, sessions, onSessionComplete }: Props) => 
     hapticTick();
     setRunning(false);
     setMode(next);
-    setSecondsLeft(DURATIONS[next]);
+    setSecondsLeft(getDuration(next));
+  };
+
+  const applyCustomMinutes = (mins: number) => {
+    const clamped = Math.max(1, Math.min(180, Math.round(mins)));
+    onChangeCustomMinutes(clamped);
+    setCustomDraft(String(clamped));
+    if (mode === 'custom' && !running) {
+      setSecondsLeft(clamped * 60);
+    }
+  };
+
+  const handleDraftSubmit = () => {
+    const parsed = parseInt(customDraft, 10);
+    if (Number.isFinite(parsed) && parsed >= 1) {
+      hapticTick();
+      applyCustomMinutes(parsed);
+    } else {
+      setCustomDraft(String(customMinutes));
+    }
   };
 
   const reset = () => {
     hapticTap();
     setRunning(false);
-    setSecondsLeft(DURATIONS[mode]);
+    setSecondsLeft(getDuration(mode));
   };
 
   const handleSegLayout = (e: LayoutChangeEvent) => {
@@ -116,17 +155,20 @@ export const FocusScreen = ({ palette, sessions, onSessionComplete }: Props) => 
 
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const ss = String(secondsLeft % 60).padStart(2, '0');
-  const total = DURATIONS[mode];
-  const progress = (total - secondsLeft) / total;
+  const total = getDuration(mode);
+  const progress = total > 0 ? (total - secondsLeft) / total : 0;
   const strokeDashoffset = CIRCUMFERENCE * (1 - progress);
 
   const statusText = running
-    ? mode === 'focus'
-      ? 'Stay in flow'
-      : 'Rest your eyes'
+    ? mode === 'break'
+      ? 'Rest your eyes'
+      : 'Stay in flow'
     : secondsLeft === 0
       ? 'Session complete'
       : 'Ready when you are';
+
+  const modeSubLabel =
+    mode === 'focus' ? 'DEEP WORK' : mode === 'break' ? 'SHORT BREAK' : `CUSTOM · ${customMinutes}M`;
 
   return (
     <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -156,6 +198,8 @@ export const FocusScreen = ({ palette, sessions, onSessionComplete }: Props) => 
 
           {MODES.map((item) => {
             const active = mode === item;
+            const label =
+              item === 'focus' ? 'Focus · 25m' : item === 'break' ? 'Break · 5m' : `Custom · ${customMinutes}m`;
             return (
               <ScalePressable
                 key={item}
@@ -166,6 +210,7 @@ export const FocusScreen = ({ palette, sessions, onSessionComplete }: Props) => 
                 style={styles.segmentBtn}
               >
                 <Text
+                  numberOfLines={1}
                   style={[
                     styles.segmentText,
                     {
@@ -174,13 +219,103 @@ export const FocusScreen = ({ palette, sessions, onSessionComplete }: Props) => 
                     },
                   ]}
                 >
-                  {item === 'focus' ? 'Focus · 25m' : 'Break · 5m'}
+                  {label}
                 </Text>
               </ScalePressable>
             );
           })}
         </View>
       </FadeSlideView>
+
+      {/* Custom Timer Picker (shown cleanly when Custom mode is active) */}
+      {mode === 'custom' ? (
+        <FadeSlideView delay={20} distance={6}>
+          <View
+            style={[
+              styles.customCard,
+              { backgroundColor: palette.card, borderColor: palette.border },
+              softShadow(palette, 1),
+            ]}
+          >
+            <View style={styles.customTop}>
+              <Text style={[styles.customLabel, { color: palette.inkSecondary }]}>Duration (min)</Text>
+              <View style={styles.stepperRow}>
+                <ScalePressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Decrease 5 minutes"
+                  onPress={() => {
+                    hapticTick();
+                    applyCustomMinutes(customMinutes - 5);
+                  }}
+                  scaleTo={0.9}
+                  style={[styles.stepBtn, { backgroundColor: palette.bgSubtle, borderColor: palette.borderSoft }]}
+                >
+                  <Text style={[styles.stepText, { color: palette.ink }]}>−5</Text>
+                </ScalePressable>
+
+                <TextInput
+                  accessibilityLabel="Custom minutes"
+                  keyboardType="number-pad"
+                  maxLength={3}
+                  onBlur={handleDraftSubmit}
+                  onChangeText={setCustomDraft}
+                  onSubmitEditing={handleDraftSubmit}
+                  style={[
+                    styles.customInput,
+                    { backgroundColor: palette.bgSubtle, color: palette.ink, borderColor: palette.border },
+                  ]}
+                  value={customDraft}
+                />
+
+                <ScalePressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Increase 5 minutes"
+                  onPress={() => {
+                    hapticTick();
+                    applyCustomMinutes(customMinutes + 5);
+                  }}
+                  scaleTo={0.9}
+                  style={[styles.stepBtn, { backgroundColor: palette.bgSubtle, borderColor: palette.borderSoft }]}
+                >
+                  <Text style={[styles.stepText, { color: palette.ink }]}>+5</Text>
+                </ScalePressable>
+              </View>
+            </View>
+
+            <View style={styles.presetsRow}>
+              {CUSTOM_PRESETS.map((min) => {
+                const active = customMinutes === min;
+                return (
+                  <ScalePressable
+                    key={min}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      hapticTick();
+                      applyCustomMinutes(min);
+                    }}
+                    scaleTo={0.93}
+                    style={[
+                      styles.presetPill,
+                      {
+                        backgroundColor: active ? palette.accent : palette.bgSubtle,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.presetText,
+                        { color: active ? palette.accentText : palette.inkSecondary },
+                      ]}
+                    >
+                      {min}m
+                    </Text>
+                  </ScalePressable>
+                );
+              })}
+            </View>
+          </View>
+        </FadeSlideView>
+      ) : null}
 
       {/* Hero Circular Ring Timer Card */}
       <FadeSlideView delay={60} distance={10}>
@@ -237,19 +372,16 @@ export const FocusScreen = ({ palette, sessions, onSessionComplete }: Props) => 
               >
                 {mm}:{ss}
               </Text>
-              <Text style={[styles.modeSubLabel, { color: palette.muted }]}>
-                {mode === 'focus' ? 'DEEP WORK' : 'SHORT BREAK'}
-              </Text>
+              <Text style={[styles.modeSubLabel, { color: palette.muted }]}>{modeSubLabel}</Text>
             </View>
           </View>
 
-          {/* Controls inside hero card for calm unified focus */}
           <View style={styles.controls}>
             <ScalePressable
               accessibilityRole="button"
               onPress={() => {
                 hapticTap();
-                if (secondsLeft === 0) setSecondsLeft(DURATIONS[mode]);
+                if (secondsLeft === 0) setSecondsLeft(getDuration(mode));
                 setRunning((r) => !r);
               }}
               scaleTo={0.95}
@@ -325,7 +457,7 @@ export const FocusScreen = ({ palette, sessions, onSessionComplete }: Props) => 
 };
 
 const styles = StyleSheet.create({
-  scroll: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 112, gap: 16 },
+  scroll: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 118, gap: 14 },
   segmentWrap: {
     flexDirection: 'row',
     padding: 4,
@@ -346,9 +478,54 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 999,
+    paddingHorizontal: 4,
     zIndex: 1,
   },
-  segmentText: { fontSize: 12.5 },
+  segmentText: { fontSize: 11 },
+  customCard: {
+    borderWidth: 1,
+    borderRadius: 22,
+    padding: 14,
+    gap: 12,
+  },
+  customTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  customLabel: { fontFamily: FONTS.monoMedium, fontSize: 12 },
+  stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stepBtn: {
+    minWidth: 40,
+    height: 36,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  stepText: { fontFamily: FONTS.monoBold, fontSize: 12 },
+  customInput: {
+    width: 56,
+    height: 36,
+    borderRadius: 12,
+    borderWidth: 1,
+    textAlign: 'center',
+    fontFamily: FONTS.monoBold,
+    fontSize: 14,
+  },
+  presetsRow: {
+    flexDirection: 'row',
+    gap: 7,
+    flexWrap: 'wrap',
+  },
+  presetPill: {
+    borderRadius: 999,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+  },
+  presetText: { fontFamily: FONTS.monoBold, fontSize: 11.5 },
   clockCard: {
     borderWidth: 1,
     borderRadius: 30,
