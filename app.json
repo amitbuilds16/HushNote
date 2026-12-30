@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "HushNote",
+    "slug": "hushnote",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "scheme": "hushnote",
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.hushnote.app"
+    },
+    "android": {
+      "package": "com.hushnote.app"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "bf2a3f0b-63fa-44c3-bfd8-b85103ac9b17"
+      }
+    }
+  }
+}
