@@ -28,6 +28,20 @@ Zero ads. Zero accounts. Zero tracking. Three curated themes (*Warm Paper*, *Sag
 
 ---
 
+## What's New in v0.2.0
+
+| Pixel Kitten Splash | Pixel PIN Vault | Custom Focus Timer |
+| :---: | :---: | :---: |
+| <img src="./screenshots/splash-kitten.jpg" width="220" alt="Animated pixel kitten launch splash" /> | <img src="./screenshots/pin-vault.jpg" width="220" alt="Pixel-aesthetic PIN dialer for hidden notes" /> | <img src="./screenshots/custom-timer.jpg" width="220" alt="Custom Focus Timer with presets and stepper" /> |
+
+- **Custom Focus Timer** — Switch to **Custom** alongside `Focus · 25m` and `Break · 5m` to pick quick presets (`15m`, `30m`, `45m`, `60m`, `90m`), step by `−5`/`+5`, or type any duration (`1–180` min).
+- **Edit Tasks** — Tap the pencil icon on any task to edit its text or move it to a different domain.
+- **Custom Domains** — Tap **`+ New`** next to your domain pills to create custom categories with 6 theme-matched colors across Tasks and Notes (long-press a custom filter pill to remove it).
+- **Hidden Notes Vault & Pixel PIN Dialer** — Lock private notes behind a 4-digit PIN using a retro pixel keypad with spring animations, wrong-PIN shake feedback, and local hashed storage.
+- **Clean Fresh Start** — Starts clean with no pre-written sample tasks or notes and just the default **`Study`** domain.
+
+---
+
 ## Features
 
 - **Today (Tasks)** — Time-of-day pixel greeting, frosted progress card with animated fill & focus count, quick-add capsule with tags (`Study`, `Code`, `Life`), filter pills, and tactile checkboxes that switch completed tasks into a **pixel font with strikethrough**.
