@@ -21,13 +21,21 @@ import {
 } from './src/components/PixelIcons';
 import { FONTS, usePixelFonts } from './src/fonts';
 import { hapticTick } from './src/haptics';
-import { DEFAULT_DOMAINS, DomainItem, NoteItem, PaletteId, TabId, TagId, TaskItem } from './src/models';
+import { DEFAULT_DOMAINS, DomainItem, EventItem, NoteItem, PaletteId, TabId, TagId, TaskItem } from './src/models';
+import {
+  cancelNotification,
+  cancelNotifications,
+  configureNotifications,
+  scheduleEventReminders,
+  scheduleTaskReminder,
+} from './src/notifications';
 import { FocusScreen } from './src/screens/FocusScreen';
 import { NotesScreen } from './src/screens/NotesScreen';
 import { TasksScreen } from './src/screens/TasksScreen';
 import {
   loadCustomFocusMin,
   loadDomains,
+  loadEvents,
   loadFocusSessions,
   loadNotes,
   loadNotesPin,
@@ -35,6 +43,7 @@ import {
   loadTasks,
   saveCustomFocusMin,
   saveDomains,
+  saveEvents,
   saveFocusSessions,
   saveNotes,
   saveNotesPin,
@@ -56,6 +65,7 @@ export default function App() {
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [notes, setNotes] = useState<NoteItem[]>([]);
   const [domains, setDomains] = useState<DomainItem[]>(DEFAULT_DOMAINS);
+  const [events, setEvents] = useState<EventItem[]>([]);
   const [sessions, setSessions] = useState(0);
   const [customMinutes, setCustomMinutes] = useState(45);
   const [notesPinHash, setNotesPinHash] = useState<string | null>(null);
@@ -115,10 +125,12 @@ export default function App() {
   };
 
   useEffect(() => {
+    configureNotifications();
     void Promise.all([
       loadTasks(),
       loadNotes(),
       loadDomains(),
+      loadEvents(),
       loadPalette(),
       loadFocusSessions(),
       loadCustomFocusMin(),
@@ -128,6 +140,7 @@ export default function App() {
         loadedTasks,
         loadedNotes,
         loadedDomains,
+        loadedEvents,
         loadedPalette,
         loadedSessions,
         loadedCustomMin,
@@ -136,6 +149,7 @@ export default function App() {
         setTasks(loadedTasks);
         setNotes(loadedNotes);
         setDomains(loadedDomains);
+        setEvents(loadedEvents);
         setPaletteId(loadedPalette);
         setSessions(loadedSessions);
         setCustomMinutes(loadedCustomMin);
@@ -174,13 +188,94 @@ export default function App() {
     });
   }, []);
 
-  const updateTask = useCallback((id: string, text: string, tag: TagId) => {
-    setTasks((prev) => {
-      const next = prev.map((t) => (t.id === id ? { ...t, text, tag } : t));
-      void saveTasks(next);
+  const updateTask = useCallback(
+    (id: string, text: string, tag: TagId, reminderAt?: string | null) => {
+      const existing = tasks.find((t) => t.id === id);
+      const prevReminderId = existing?.reminderId;
+
+      const apply = (nextReminderAt?: string, nextReminderId?: string) => {
+        setTasks((prev) => {
+          const next = prev.map((t) =>
+            t.id === id
+              ? {
+                  ...t,
+                  text,
+                  tag,
+                  reminderAt: nextReminderAt,
+                  reminderId: nextReminderId,
+                }
+              : t
+          );
+          void saveTasks(next);
+          return next;
+        });
+      };
+
+      // Update immediately for instant UI responsiveness
+      if (reminderAt === undefined) {
+        apply(existing?.reminderAt, existing?.reminderId);
+        return;
+      }
+
+      if (reminderAt === null) {
+        void cancelNotification(prevReminderId);
+        apply(undefined, undefined);
+        return;
+      }
+
+      // Reschedule notification only if time or text changed
+      if (reminderAt === existing?.reminderAt && text === existing?.text && prevReminderId) {
+        apply(reminderAt, prevReminderId);
+        return;
+      }
+
+      apply(reminderAt, undefined);
+      void (async () => {
+        await cancelNotification(prevReminderId);
+        const newId = await scheduleTaskReminder(text, new Date(reminderAt));
+        if (newId) {
+          apply(reminderAt, newId);
+        }
+      })();
+    },
+    [tasks]
+  );
+
+  const addEvent = useCallback((draft: Omit<EventItem, 'id' | 'notificationIds'>) => {
+    const newEvent: EventItem = {
+      ...draft,
+      id: `ev-${Date.now().toString(36)}`,
+      notificationIds: [],
+    };
+    setEvents((prev) => {
+      const next = [...prev, newEvent];
+      void saveEvents(next);
       return next;
     });
+    void scheduleEventReminders(newEvent).then((ids) => {
+      if (ids.length === 0) return;
+      setEvents((prev) => {
+        const next = prev.map((ev) =>
+          ev.id === newEvent.id ? { ...ev, notificationIds: ids } : ev
+        );
+        void saveEvents(next);
+        return next;
+      });
+    });
   }, []);
+
+  const deleteEvent = useCallback(
+    (id: string) => {
+      const target = events.find((ev) => ev.id === id);
+      void cancelNotifications(target?.notificationIds);
+      setEvents((prev) => {
+        const next = prev.filter((ev) => ev.id !== id);
+        void saveEvents(next);
+        return next;
+      });
+    },
+    [events]
+  );
 
   const addDomain = useCallback((label: string, colorIdx: number): DomainItem => {
     const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'custom';
@@ -227,7 +322,15 @@ export default function App() {
 
   const toggleTask = useCallback((id: string) => {
     setTasks((prev) => {
-      const next = prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t));
+      const next = prev.map((t) => {
+        if (t.id !== id) return t;
+        const nextDone = !t.done;
+        if (nextDone && t.reminderId) {
+          void cancelNotification(t.reminderId);
+          return { ...t, done: true, reminderId: undefined, reminderAt: undefined };
+        }
+        return { ...t, done: nextDone };
+      });
       void saveTasks(next);
       return next;
     });
@@ -235,6 +338,10 @@ export default function App() {
 
   const deleteTask = useCallback((id: string) => {
     setTasks((prev) => {
+      const target = prev.find((t) => t.id === id);
+      if (target?.reminderId) {
+        void cancelNotification(target.reminderId);
+      }
       const next = prev.filter((t) => t.id !== id);
       void saveTasks(next);
       return next;
@@ -351,11 +458,14 @@ export default function App() {
           {tab === 'tasks' ? (
             <TasksScreen
               domains={domains}
+              events={events}
               onAdd={addTask}
               onAddDomain={addDomain}
+              onAddEvent={addEvent}
               onClearDone={clearDoneTasks}
               onDelete={deleteTask}
               onDeleteDomain={deleteDomain}
+              onDeleteEvent={deleteEvent}
               onToggle={toggleTask}
               onUpdate={updateTask}
               palette={palette}

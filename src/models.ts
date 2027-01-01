@@ -15,6 +15,8 @@ export type TaskItem = {
   tag: TagId;
   done: boolean;
   createdAt: string;
+  reminderAt?: string; // ISO timestamp
+  reminderId?: string; // expo-notifications identifier
 };
 
 export type NoteItem = {
@@ -24,6 +26,18 @@ export type NoteItem = {
   tag: TagId;
   updatedAt: string;
   hidden?: boolean;
+};
+
+export type NotifyOffset = 0 | 1 | 3 | 7; // days before event (0 = same morning 9 AM)
+
+export type EventItem = {
+  id: string;
+  title: string;
+  date: string; // YYYY-MM-DD
+  note?: string;
+  colorIdx: number;
+  notifyOffsets: NotifyOffset[];
+  notificationIds?: string[];
 };
 
 export const DEFAULT_DOMAINS: DomainItem[] = [

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { DEFAULT_DOMAINS, DomainItem, NoteItem, PaletteId, TaskItem } from './models';
+import { DEFAULT_DOMAINS, DomainItem, EventItem, NoteItem, PaletteId, TaskItem } from './models';
 
 const TASKS_KEY = '@hushnote/tasks';
 const NOTES_KEY = '@hushnote/notes';
@@ -8,6 +8,7 @@ const SESSIONS_KEY = '@hushnote/focus-sessions';
 const DOMAINS_KEY = '@hushnote/domains';
 const CUSTOM_FOCUS_MIN_KEY = '@hushnote/focus-custom-min';
 const NOTES_PIN_KEY = '@hushnote/notes-pin';
+const EVENTS_KEY = '@hushnote/events';
 
 export const DEFAULT_TASKS: TaskItem[] = [];
 
@@ -126,4 +127,19 @@ export async function saveNotesPin(hash: string | null): Promise<void> {
     return;
   }
   await AsyncStorage.setItem(NOTES_PIN_KEY, hash).catch(() => undefined);
+}
+
+export async function loadEvents(): Promise<EventItem[]> {
+  try {
+    const raw = await AsyncStorage.getItem(EVENTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as EventItem[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveEvents(events: EventItem[]): Promise<void> {
+  await AsyncStorage.setItem(EVENTS_KEY, JSON.stringify(events)).catch(() => undefined);
 }

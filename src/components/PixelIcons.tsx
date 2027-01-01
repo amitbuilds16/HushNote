@@ -188,6 +188,44 @@ export const PixelLockIcon = ({ size = 26, color = '#1F1A16' }: { size?: number;
   </Svg>
 );
 
+export const BellIcon = ({ size = 15, color = '#1F1A16' }: { size?: number; color?: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M18 9.5a6 6 0 10-12 0c0 5-2 6.5-2 6.5h16s-2-1.5-2-6.5z"
+      stroke={color}
+      strokeWidth={1.85}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M10.2 19.5a2 2 0 003.6 0"
+      stroke={color}
+      strokeWidth={1.85}
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
+export const CalendarIcon = ({ size = 16, color = '#1F1A16' }: { size?: number; color?: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Rect x={3.5} y={5} width={17} height={15.5} rx={3.5} stroke={color} strokeWidth={1.85} />
+    <Path d="M8 3.2v3.3M16 3.2v3.3M3.8 9.8h16.4" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+    <Circle cx={12} cy={14.8} r={1.4} fill={color} />
+  </Svg>
+);
+
+export const ChevronLeftIcon = ({ size = 18, color = '#1F1A16' }: { size?: number; color?: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M14.5 6.5L9 12l5.5 5.5" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+
+export const ChevronRightIcon = ({ size = 18, color = '#1F1A16' }: { size?: number; color?: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M9.5 6.5L15 12l-5.5 5.5" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+
 // Keep aliases for backward compatibility
 export const PixelCheck = CheckIcon;
 export const PixelTrash = TrashIcon;

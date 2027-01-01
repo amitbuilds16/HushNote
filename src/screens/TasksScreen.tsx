@@ -9,8 +9,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { CalendarModal } from '../components/CalendarModal';
 import { AnimatedProgressBar, FadeSlideView, ScalePressable } from '../components/Motion';
 import {
+  BellIcon,
+  CalendarIcon,
   CheckIcon,
   CloseIcon,
   EditIcon,
@@ -19,21 +22,25 @@ import {
 } from '../components/PixelIcons';
 import { FONTS } from '../fonts';
 import { hapticLight, hapticSuccess, hapticTap, hapticTick } from '../haptics';
-import { DomainItem, getDomainLabel, TagId, TaskItem } from '../models';
+import { DomainItem, EventItem, getDomainLabel, TagId, TaskItem } from '../models';
+import { daysUntilDate, formatReminderShort } from '../notifications';
 import { getDomainColors, glassChrome, Palette, softShadow } from '../theme';
 
 type Props = {
   palette: Palette;
   tasks: TaskItem[];
   domains: DomainItem[];
+  events: EventItem[];
   sessions: number;
   onAdd: (text: string, tag: TagId) => void;
-  onUpdate: (id: string, text: string, tag: TagId) => void;
+  onUpdate: (id: string, text: string, tag: TagId, reminderAt?: string | null) => void;
   onToggle: (id: string) => void;
   onDelete: (id: string) => void;
   onClearDone: () => void;
   onAddDomain: (label: string, colorIdx: number) => DomainItem;
   onDeleteDomain: (id: TagId) => void;
+  onAddEvent: (draft: Omit<EventItem, 'id' | 'notificationIds'>) => void;
+  onDeleteEvent: (id: string) => void;
 };
 
 const TaskRow = ({
@@ -122,11 +129,21 @@ const TaskRow = ({
             >
               {task.text}
             </Text>
-            <View style={[styles.inlineTag, { backgroundColor: tagColor.bg }]}>
-              <View style={[styles.tagDot, { backgroundColor: tagColor.dot }]} />
-              <Text style={[styles.inlineTagText, { color: tagColor.fg }]}>
-                {getDomainLabel(domains, task.tag)}
-              </Text>
+            <View style={styles.metaRow}>
+              <View style={[styles.inlineTag, { backgroundColor: tagColor.bg }]}>
+                <View style={[styles.tagDot, { backgroundColor: tagColor.dot }]} />
+                <Text style={[styles.inlineTagText, { color: tagColor.fg }]}>
+                  {getDomainLabel(domains, task.tag)}
+                </Text>
+              </View>
+              {task.reminderAt && !task.done ? (
+                <View style={[styles.reminderBadge, { backgroundColor: palette.accentSoft }]}>
+                  <BellIcon size={10} color={palette.accent} />
+                  <Text style={[styles.reminderBadgeText, { color: palette.accent }]}>
+                    {formatReminderShort(task.reminderAt)}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           </View>
         </Pressable>
@@ -167,6 +184,7 @@ export const TasksScreen = ({
   palette,
   tasks,
   domains,
+  events,
   sessions,
   onAdd,
   onUpdate,
@@ -175,6 +193,8 @@ export const TasksScreen = ({
   onClearDone,
   onAddDomain,
   onDeleteDomain,
+  onAddEvent,
+  onDeleteEvent,
 }: Props) => {
   const [input, setInput] = useState('');
   const [newTag, setNewTag] = useState<TagId>(domains[0]?.id ?? 'study');
@@ -184,11 +204,23 @@ export const TasksScreen = ({
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
   const [editDraft, setEditDraft] = useState('');
   const [editTag, setEditTag] = useState<TagId>('study');
+  const [editReminderAt, setEditReminderAt] = useState<string | null>(null);
+
+  // Calendar modal state
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   // New Domain modal state
   const [domainModalOpen, setDomainModalOpen] = useState(false);
   const [domainDraft, setDomainDraft] = useState('');
   const [domainColorIdx, setDomainColorIdx] = useState(3);
+
+  const nextEvent = useMemo(() => {
+    const upcoming = events
+      .map((ev) => ({ ev, days: daysUntilDate(ev.date) }))
+      .filter((x) => x.days >= 0)
+      .sort((a, b) => a.days - b.days);
+    return upcoming[0] ?? null;
+  }, [events]);
 
   const doneCount = tasks.filter((t) => t.done).length;
   const totalCount = tasks.length;
@@ -217,6 +249,34 @@ export const TasksScreen = ({
     setEditingTask(task);
     setEditDraft(task.text);
     setEditTag(task.tag);
+    setEditReminderAt(task.reminderAt ?? null);
+  };
+
+  const setReminderPreset = (preset: '1h' | 'tonight' | 'tomorrow' | '+1h' | 'clear') => {
+    hapticTick();
+    if (preset === 'clear') {
+      setEditReminderAt(null);
+      return;
+    }
+    const now = new Date();
+    if (preset === '1h') {
+      setEditReminderAt(new Date(now.getTime() + 60 * 60 * 1000).toISOString());
+      return;
+    }
+    if (preset === 'tonight') {
+      const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 20, 0, 0, 0);
+      if (target.getTime() <= now.getTime()) target.setDate(target.getDate() + 1);
+      setEditReminderAt(target.toISOString());
+      return;
+    }
+    if (preset === 'tomorrow') {
+      const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9, 0, 0, 0);
+      setEditReminderAt(target.toISOString());
+      return;
+    }
+    // +1h from current selection or now
+    const base = editReminderAt ? new Date(editReminderAt) : now;
+    setEditReminderAt(new Date(base.getTime() + 60 * 60 * 1000).toISOString());
   };
 
   const saveEditTask = () => {
@@ -224,7 +284,7 @@ export const TasksScreen = ({
     const trimmed = editDraft.trim();
     if (!trimmed) return;
     hapticSuccess();
-    onUpdate(editingTask.id, trimmed, editTag);
+    onUpdate(editingTask.id, trimmed, editTag, editReminderAt);
     setEditingTask(null);
   };
 
@@ -275,27 +335,89 @@ export const TasksScreen = ({
               <Text style={[styles.greetingTitle, { color: palette.ink }]}>{greeting}</Text>
               <Text style={[styles.dateLabel, { color: palette.muted }]}>{today}</Text>
             </View>
-            <View
+            <View style={styles.headerRightGroup}>
+              <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel="Open calendar"
+                onPress={() => {
+                  hapticTap();
+                  setCalendarOpen(true);
+                }}
+                scaleTo={0.92}
+                style={[
+                  styles.calendarPill,
+                  { backgroundColor: palette.glassBg, borderColor: palette.glassBorder },
+                  softShadow(palette, 1),
+                ]}
+              >
+                <CalendarIcon size={15} color={palette.inkSecondary} />
+              </ScalePressable>
+              <View
+                style={[
+                  styles.statusBadge,
+                  {
+                    backgroundColor: allDone ? palette.accent : palette.glassBg,
+                    borderColor: allDone ? 'transparent' : palette.glassBorder,
+                  },
+                  softShadow(palette, 1),
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.statusBadgeText,
+                    { color: allDone ? palette.accentText : palette.inkSecondary },
+                  ]}
+                >
+                  {allDone ? 'All done' : `${remainingCount} left`}
+                </Text>
+              </View>
+            </View>
+          </View>
+        </FadeSlideView>
+
+        {/* Upcoming Important Day Countdown Pill */}
+        {nextEvent ? (
+          <FadeSlideView delay={20} distance={6}>
+            <ScalePressable
+              accessibilityRole="button"
+              onPress={() => {
+                hapticTap();
+                setCalendarOpen(true);
+              }}
+              scaleTo={0.98}
               style={[
-                styles.statusBadge,
+                styles.upcomingPill,
                 {
-                  backgroundColor: allDone ? palette.accent : palette.glassBg,
-                  borderColor: allDone ? 'transparent' : palette.glassBorder,
+                  backgroundColor: palette.card,
+                  borderColor: palette.border,
                 },
                 softShadow(palette, 1),
               ]}
             >
-              <Text
+              <View
                 style={[
-                  styles.statusBadgeText,
-                  { color: allDone ? palette.accentText : palette.inkSecondary },
+                  styles.upcomingDot,
+                  {
+                    backgroundColor:
+                      palette.tagSwatches[nextEvent.ev.colorIdx % palette.tagSwatches.length].dot,
+                  },
                 ]}
-              >
-                {allDone ? 'All done' : `${remainingCount} left`}
+              />
+              <Text numberOfLines={1} style={[styles.upcomingTitle, { color: palette.ink }]}>
+                {nextEvent.ev.title}
               </Text>
-            </View>
-          </View>
-        </FadeSlideView>
+              <View style={[styles.upcomingDaysBadge, { backgroundColor: palette.accentSoft }]}>
+                <Text style={[styles.upcomingDaysText, { color: palette.accent }]}>
+                  {nextEvent.days === 0
+                    ? 'Today'
+                    : nextEvent.days === 1
+                      ? 'Tomorrow'
+                      : `${nextEvent.days}d left`}
+                </Text>
+              </View>
+            </ScalePressable>
+          </FadeSlideView>
+        ) : null}
 
         {/* Hero Progress Card */}
         <FadeSlideView delay={40} distance={8}>
@@ -626,6 +748,64 @@ export const TasksScreen = ({
               })}
             </View>
 
+            {/* Task Reminder Picker */}
+            <View style={styles.reminderSection}>
+              <View style={styles.reminderHeader}>
+                <BellIcon size={13} color={editReminderAt ? palette.accent : palette.muted} />
+                <Text
+                  style={[
+                    styles.reminderLabel,
+                    { color: editReminderAt ? palette.accent : palette.muted },
+                  ]}
+                >
+                  {editReminderAt ? formatReminderShort(editReminderAt) : 'Add reminder'}
+                </Text>
+              </View>
+              <View style={styles.reminderPills}>
+                <ScalePressable
+                  onPress={() => setReminderPreset('1h')}
+                  scaleTo={0.93}
+                  style={[styles.presetPill, { backgroundColor: palette.bgSubtle }]}
+                >
+                  <Text style={[styles.presetPillText, { color: palette.inkSecondary }]}>In 1h</Text>
+                </ScalePressable>
+                <ScalePressable
+                  onPress={() => setReminderPreset('tonight')}
+                  scaleTo={0.93}
+                  style={[styles.presetPill, { backgroundColor: palette.bgSubtle }]}
+                >
+                  <Text style={[styles.presetPillText, { color: palette.inkSecondary }]}>
+                    Tonight 8 PM
+                  </Text>
+                </ScalePressable>
+                <ScalePressable
+                  onPress={() => setReminderPreset('tomorrow')}
+                  scaleTo={0.93}
+                  style={[styles.presetPill, { backgroundColor: palette.bgSubtle }]}
+                >
+                  <Text style={[styles.presetPillText, { color: palette.inkSecondary }]}>
+                    Tmrw 9 AM
+                  </Text>
+                </ScalePressable>
+                <ScalePressable
+                  onPress={() => setReminderPreset('+1h')}
+                  scaleTo={0.93}
+                  style={[styles.presetPill, { backgroundColor: palette.bgSubtle }]}
+                >
+                  <Text style={[styles.presetPillText, { color: palette.inkSecondary }]}>+1h</Text>
+                </ScalePressable>
+                {editReminderAt ? (
+                  <ScalePressable
+                    onPress={() => setReminderPreset('clear')}
+                    scaleTo={0.93}
+                    style={[styles.presetPill, { backgroundColor: palette.dangerSoft }]}
+                  >
+                    <Text style={[styles.presetPillText, { color: palette.danger }]}>Clear</Text>
+                  </ScalePressable>
+                ) : null}
+              </View>
+            </View>
+
             <ScalePressable
               accessibilityRole="button"
               onPress={saveEditTask}
@@ -738,6 +918,15 @@ export const TasksScreen = ({
           </View>
         </View>
       </Modal>
+      {/* Calendar Modal */}
+      <CalendarModal
+        events={events}
+        onAddEvent={onAddEvent}
+        onClose={() => setCalendarOpen(false)}
+        onDeleteEvent={onDeleteEvent}
+        palette={palette}
+        visible={calendarOpen}
+      />
     </View>
   );
 };
@@ -754,6 +943,28 @@ const styles = StyleSheet.create({
   },
   greetingCopy: { gap: 2 },
   greetingTitle: { fontFamily: FONTS.pixelBold, fontSize: 25, letterSpacing: 0.2 },
+  headerRightGroup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  calendarPill: {
+    width: 34,
+    height: 34,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  upcomingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  upcomingDot: { width: 8, height: 8, borderRadius: 999 },
+  upcomingTitle: { flex: 1, fontFamily: FONTS.monoMedium, fontSize: 12.5 },
+  upcomingDaysBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  upcomingDaysText: { fontFamily: FONTS.monoBold, fontSize: 10.5 },
   statusBadge: {
     borderWidth: 1,
     borderRadius: 999,
@@ -890,6 +1101,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
     textDecorationLine: 'line-through',
   },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   inlineTag: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
@@ -900,6 +1112,21 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   inlineTagText: { fontFamily: FONTS.monoMedium, fontSize: 10.5 },
+  reminderBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  reminderBadgeText: { fontFamily: FONTS.monoMedium, fontSize: 10 },
+  reminderSection: { gap: 7 },
+  reminderHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  reminderLabel: { fontFamily: FONTS.monoMedium, fontSize: 11.5 },
+  reminderPills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  presetPill: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6 },
+  presetPillText: { fontFamily: FONTS.monoMedium, fontSize: 11 },
   rowActions: {
     flexDirection: 'row',
     alignItems: 'center',
